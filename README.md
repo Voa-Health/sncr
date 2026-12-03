@@ -30,6 +30,8 @@ CLI e MCP locais, além de um cliente opcional para a API de numeração da Anvi
 > A classificação não substitui a leitura da norma. Validar a estrutura de um
 > número não confirma emissão, titularidade ou situação no SNCR.
 
+<!-- mcp-name: io.github.Voa-Health/sncr -->
+
 > [!TIP]
 > Usa Claude Code, Codex ou Cursor? Conecte o MCP local e peça, por exemplo,
 > "consulte clonazepam e mostre as pendências para revisão". Veja
