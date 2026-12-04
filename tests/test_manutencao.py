@@ -1,3 +1,5 @@
+import hashlib
+import importlib
 import json
 import subprocess
 import sys
@@ -7,7 +9,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts import _cobertura
+from scripts import _cobertura, _fontes
 from scripts._manutencao_quality import _check_release_versions, _verificar_texto
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -155,7 +157,7 @@ def test_cobertura_csv(tmp_path, encoding):
             _cobertura.ler(invalido)
 
 
-def test_cobertura_xlsx_e_download(monkeypatch):
+def test_cobertura_xlsx_e_download(tmp_path, monkeypatch):
     namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     buffer = BytesIO()
     with ZipFile(buffer, "w") as arquivo:
@@ -184,8 +186,44 @@ def test_cobertura_xlsx_e_download(monkeypatch):
             "APRESENTAÇÃO": "Apresentação sintética",
         }
     ]
-    monkeypatch.setattr(
-        _cobertura.urllib.request, "urlopen", lambda url, timeout: BytesIO(conteudo)
+    manifesto = tmp_path / "manifesto.json"
+    manifesto.write_text(
+        json.dumps(
+            {
+                _cobertura.URL: {
+                    "sha256": hashlib.sha256(conteudo).hexdigest(),
+                    "max_bytes": len(conteudo),
+                }
+            }
+        )
     )
+    monkeypatch.setattr(_fontes, "MANIFESTO", manifesto)
+    monkeypatch.setattr(_fontes.urllib.request, "urlopen", lambda url, timeout: BytesIO(conteudo))
     assert _cobertura.cobertura(None) == _cobertura.relatorio(conteudo)
     assert "(vazia)\t1\t0\t0\t0.00" in _cobertura.relatorio(conteudo)
+
+
+@pytest.mark.parametrize(
+    "limite,erro",
+    [(16, "SHA-256"), (3, "limite"), (None, "URL ausente")],
+)
+def test_cobertura_sem_relatorio_quando_fonte_nao_confere(
+    tmp_path, monkeypatch, capsys, caplog, limite, erro
+):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    cli = importlib.import_module("manutencao")
+    fontes = importlib.import_module("_fontes")
+    url = "https://example.org/sintetico.csv"
+    fonte = {"sha256": hashlib.sha256(b"esperado").hexdigest(), "max_bytes": limite}
+    manifesto = tmp_path / "manifesto.json"
+    manifesto.write_text(json.dumps({url: fonte} if limite is not None else {}))
+    monkeypatch.setattr(fontes, "MANIFESTO", manifesto)
+
+    def abrir(url, timeout):
+        assert limite is not None
+        return BytesIO(b"adulterado")
+
+    monkeypatch.setattr(fontes.urllib.request, "urlopen", abrir)
+    assert cli.main(["cobertura", "--url", url]) == 1
+    assert erro in caplog.text
+    assert capsys.readouterr().out == ""

@@ -47,7 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     comandos.add_parser("verificar", help="verificar os padrões do pacote")
     medicao = comandos.add_parser("cobertura", help="medir correspondência na CMED")
     medicao.add_argument("--arquivo", "--csv", type=Path)
-    medicao.add_argument("--url", default=URL, help="URL de origem registrada no relatório")
+    medicao.add_argument(
+        "--url", default=URL, help="URL da fonte cadastrada ou origem declarada de --arquivo"
+    )
     args = parser.parse_args(argv)
     try:
         if args.comando == "fontes":
