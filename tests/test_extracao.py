@@ -1,10 +1,12 @@
 import hashlib
 import importlib
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 
+from scripts import _fontes
 from scripts import _listas_data as dados
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,23 +116,68 @@ def test_blocos_e_fonte_invalida(tmp_path):
 
 
 def test_baixar_fonte(tmp_path, monkeypatch):
-    class Resposta:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def read(self):
-            return (ROOT / dados.BRUTO).read_bytes()
-
-    monkeypatch.setattr(dados.urllib.request, "urlopen", lambda url, timeout: Resposta())
+    bruto = "<p>ATUALIZAÇÃO N. 101</p>".encode("iso-8859-1")
+    manifesto = tmp_path / "manifesto.json"
+    manifesto.write_text(
+        json.dumps(
+            {dados.URL: {"sha256": hashlib.sha256(bruto).hexdigest(), "max_bytes": len(bruto)}}
+        )
+    )
+    monkeypatch.setattr(_fontes, "MANIFESTO", manifesto)
+    monkeypatch.setattr(_fontes.urllib.request, "urlopen", lambda url, timeout: BytesIO(bruto))
     dados.atualizar(tmp_path)
+    assert (tmp_path / dados.BRUTO).read_bytes() == bruto
     meta = json.loads((tmp_path / dados.METADADOS).read_bytes())
     assert meta["atualizacao"] == 101
     assert meta["sha256"] == hashlib.sha256((tmp_path / dados.BRUTO).read_bytes()).hexdigest()
     assert meta["url"] == dados.URL
     assert meta["data_obtencao"] == dados.date.today().isoformat()
+
+
+@pytest.mark.parametrize(
+    "conteudo,erro,bytes_lidos",
+    [
+        (b"adulterado", "SHA-256", 10),
+        (b"a" * 100_000, "limite", 11),
+    ],
+)
+def test_falha_no_download_preserva_fonte_e_nao_gera_artefatos(
+    tmp_path, monkeypatch, caplog, conteudo, erro, bytes_lidos
+):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    cli = importlib.import_module("manutencao")
+    fontes = importlib.import_module("_fontes")
+    anterior = b"<p>anterior</p>"
+    origem = tmp_path / dados.BRUTO
+    origem.parent.mkdir(parents=True)
+    origem.write_bytes(anterior)
+    metadados = tmp_path / dados.METADADOS
+    metadados.write_bytes(b'{"anterior": true}')
+    manifesto = tmp_path / "manifesto.json"
+    manifesto.write_text(
+        json.dumps(
+            {dados.URL: {"sha256": hashlib.sha256(b"esperado").hexdigest(), "max_bytes": 10}}
+        )
+    )
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(fontes, "MANIFESTO", manifesto)
+    leituras = []
+
+    class Resposta(BytesIO):
+        def read(self, tamanho):
+            bloco = super().read(tamanho)
+            leituras.append(len(bloco))
+            return bloco
+
+    monkeypatch.setattr(fontes.urllib.request, "urlopen", lambda url, timeout: Resposta(conteudo))
+    assert cli.main(["fontes"]) == 1
+    assert erro in caplog.text
+    assert sum(leituras) == bytes_lidos
+    assert origem.read_bytes() == anterior
+    assert metadados.read_bytes() == b'{"anterior": true}'
+    assert sorted(origem.parent.iterdir()) == sorted((origem, metadados))
+    assert not (tmp_path / dados.DESTINO).exists()
+    assert not (tmp_path / dados.RELATORIO).exists()
 
 
 def test_itens_separados_inline_e_adendos(monkeypatch):
