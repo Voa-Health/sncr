@@ -5,14 +5,19 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
+from tempfile import TemporaryFile
 from zipfile import ZipFile
 
 from sncr import listas
+
+if __package__:
+    from ._fontes import baixar
+else:
+    from _fontes import baixar
 
 URL = (
     "https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos/arquivos/"
@@ -112,6 +117,8 @@ def cobertura(arquivo: Path | None, url: str = URL) -> str:
     if arquivo is not None:
         conteudo = arquivo.read_bytes()
     else:
-        with urllib.request.urlopen(url, timeout=120) as resposta:
-            conteudo = resposta.read()
+        with TemporaryFile() as temporario:
+            baixar(url, temporario)
+            temporario.seek(0)
+            conteudo = temporario.read()
     return relatorio(conteudo, url)

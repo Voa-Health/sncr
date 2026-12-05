@@ -1,0 +1,10 @@
+{
+  "https://anvisalegis.datalegis.net/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=RDC&numeroAto=00001036&seqAto=000&valorAno=2026&orgao=RDC/DC/ANVISA/MS&codTipo=&desItem=&desItemFim=&cod_menu=1696&cod_modulo=134&pesquisa=true": {
+    "sha256": "bf6b1124d23cc9511673938fad3d6025af0d746318d014fefacbde5f42d903da",
+    "max_bytes": 1048576
+  },
+  "https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos/arquivos/lista_pmc__20261009_115232672.xlsx/@@download/file": {
+    "sha256": "3c94fa640c4fcdb6fb3cbb6a02e4a86da0707c90ade42608132d5033e9485b99",
+    "max_bytes": 20971520
+  }
+}

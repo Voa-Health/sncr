@@ -89,7 +89,11 @@ uv run python scripts/manutencao.py artefatos
 uv run python scripts/manutencao.py artefatos --check
 ```
 
-O comando `fontes` baixa a página e atualiza o bruto e seus metadados.
+O comando `fontes` só substitui a página e seus metadados depois de conferir
+o SHA-256 e o limite de tamanho em `scripts/fontes/manifesto.json`. Se o
+servidor passar a entregar outros bytes, revise a nova fonte e atualize o
+manifesto antes de ingeri-la; não use o próprio download para atualizar a
+referência automaticamente.
 `artefatos` lê somente esses arquivos locais, verifica o hash e gera
 `src/sncr/data/listas.json` e `docs/extracao.md` deterministicamente.
 `artefatos --check` não escreve arquivos e falha se qualquer resultado divergir.
@@ -105,7 +109,10 @@ A URL padrão é
 publicada na [página de preços](https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos).
 Use `--arquivo caminho.xlsx` (ou CSV com esses cabeçalhos, separado por `;`)
 para reprodução offline e `--url URL` para registrar outra origem.
-O relatório informa URL e SHA-256; o arquivo não é persistido pelo comando.
+O download exige uma URL cadastrada no mesmo manifesto e respeita o SHA-256
+e o limite de tamanho registrados ali. Se a conferência falhar, nenhum
+relatório é emitido. O relatório informa URL e SHA-256; o arquivo não é
+persistido pelo comando.
 Com arquivo local, a URL é uma declaração de origem, não uma verificação de autenticidade.
 A planilha serve somente como fonte de medição e não é empacotada.
 Referência de 09/10/2026, consultada em 28/10/2026:

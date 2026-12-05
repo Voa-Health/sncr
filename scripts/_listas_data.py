@@ -5,11 +5,16 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import urllib.request
 from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
+
+if __package__:
+    from ._fontes import baixar
+else:
+    from _fontes import baixar
 
 URL = (
     "https://anvisalegis.datalegis.net/action/ActionDatalegis.php?"
@@ -109,20 +114,24 @@ def json_bytes(dados: Any) -> bytes:
 
 
 def atualizar(root: Path) -> None:
-    """Baixe e versione a página oficial com hash e data de obtenção."""
-    with urllib.request.urlopen(URL, timeout=120) as resposta:
-        bruto = resposta.read()
-    numero = atualizacao(blocos(bruto))
-    metadados = {
-        "url": URL,
-        "sha256": hashlib.sha256(bruto).hexdigest(),
-        "atualizacao": numero,
-        "ato": ATO,
-        "data_obtencao": date.today().isoformat(),
-    }
-    (root / BRUTO).parent.mkdir(parents=True, exist_ok=True)
-    (root / BRUTO).write_bytes(bruto)
-    (root / METADADOS).write_bytes(json_bytes(metadados))
+    """Valide a página oficial antes de substituir a fonte e seus metadados."""
+    destino = root / BRUTO
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destino.parent) as pasta:
+        bruto = Path(pasta) / BRUTO.name
+        with bruto.open("wb") as temporario:
+            sha256 = baixar(URL, temporario)
+        metadados = {
+            "url": URL,
+            "sha256": sha256,
+            "atualizacao": atualizacao(blocos(bruto.read_bytes())),
+            "ato": ATO,
+            "data_obtencao": date.today().isoformat(),
+        }
+        registro = Path(pasta) / METADADOS.name
+        registro.write_bytes(json_bytes(metadados))
+        bruto.replace(destino)
+        registro.replace(root / METADADOS)
 
 
 def _parentese_final(nome: str) -> tuple[str, list[str]]:
